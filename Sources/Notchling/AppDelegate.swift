@@ -30,6 +30,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
     }
 
+    /// Opening the app while it is running offers to quit, in case the menu bar icon is hidden.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if let open = sender.modalWindow {
+            open.orderFrontRegardless()
+            return false
+        }
+        let alert = NSAlert()
+        alert.messageText = "Notchling is already running"
+        alert.informativeText = "You can also quit from the eyes icon in the menu bar."
+        alert.addButton(withTitle: "Quit Notchling")
+        alert.addButton(withTitle: "Keep Running").keyEquivalent = "\u{1b}"
+        // Without this the dialog can open on another Space, out of sight.
+        alert.window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        sender.activate(ignoringOtherApps: true)
+        if alert.runModal() == .alertFirstButtonReturn { sender.terminate(nil) }
+        return false
+    }
+
     private func setUpMenu() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "eyes", accessibilityDescription: "Notchling")

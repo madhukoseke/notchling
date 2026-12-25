@@ -28,6 +28,18 @@ bash build.sh run
 
 This builds `dist/Notchling.app` and opens it. There is no Dock icon. Use the eyes icon in the menu bar to see the lid angle, fake a lid close, or quit.
 
+## Quit
+
+Any of these closes Notchling:
+
+- Click the eyes icon in the menu bar and choose **Quit Notchling**.
+- Can't see the icon? A full menu bar can hide it. Open `Notchling.app` again and choose **Quit Notchling** in the dialog.
+- From the project folder, run:
+
+```bash
+bash build.sh quit
+```
+
 ## Will it work on my Mac?
 
 Check that your lid sensor is readable. This prints the live angle for 10 seconds:
@@ -56,7 +68,7 @@ Everything about the creature is in [`Resources/creature.js`](Resources/creature
 - `TUNE` holds the trigger angles, timings and colors.
 - `LINES` holds everything it says.
 
-If your screen turns off before the squash, raise `squashAt`. Refresh `preview.html` to see a change, then run `bash build.sh run` to rebuild the app. Quit the running copy first.
+If your screen turns off before the squash, raise `squashAt`. Refresh `preview.html` to see a change, then run `bash build.sh run` to rebuild the app. It replaces the running copy.
 
 ## How it works
 
