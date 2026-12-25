@@ -1,0 +1,68 @@
+import AppKit
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let sensor = LidSensor()
+    private var overlay: NotchOverlay?
+    private var statusItem: NSStatusItem?
+    private var angleItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private var timer: Timer?
+    private var lastAngle = 110.0
+    private var demoStart: Date?
+
+    /// Seconds and degrees for the "Fake a lid close" menu item.
+    private let demo: [(time: Double, angle: Double)] = [
+        (0, 110), (2, 80), (3, 80), (6, 46), (7, 46), (8, 26), (9.6, 26), (10.6, 110), (15.5, 110),
+    ]
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        overlay = NotchOverlay()
+        setUpMenu()
+        let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in self?.tick() }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(screensChanged),
+            name: NSApplication.didChangeScreenParametersNotification, object: nil)
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        timer?.invalidate()
+        if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
+    }
+
+    private func setUpMenu() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.button?.image = NSImage(systemSymbolName: "eyes", accessibilityDescription: "Notchling")
+        let menu = NSMenu()
+        angleItem.isEnabled = false
+        menu.addItem(angleItem)
+        let fake = NSMenuItem(title: "Fake a Lid Close", action: #selector(startDemo), keyEquivalent: "")
+        fake.target = self
+        menu.addItem(fake)
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Quit Notchling", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        item.menu = menu
+        statusItem = item
+    }
+
+    @objc private func startDemo() { demoStart = Date() }
+    @objc private func screensChanged() { overlay?.place() }
+
+    private func tick() {
+        if let real = sensor.angle() { lastAngle = real }
+        var angle = lastAngle
+        if let start = demoStart {
+            if let fake = demoAngle(at: Date().timeIntervalSince(start)) { angle = fake } else { demoStart = nil }
+        }
+        let title = sensor.isAvailable ? "Lid: \(Int(lastAngle))°" : "No lid sensor on \(macModel())"
+        if angleItem.title != title { angleItem.title = title }
+        overlay?.feed(lid: angle)
+    }
+
+    private func demoAngle(at time: Double) -> Double? {
+        guard let next = demo.firstIndex(where: { $0.time > time }), next > 0 else { return nil }
+        let from = demo[next - 1], to = demo[next]
+        let u = (time - from.time) / (to.time - from.time)
+        return from.angle + (to.angle - from.angle) * u * u * (3 - 2 * u)
+    }
+}

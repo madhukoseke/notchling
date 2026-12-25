@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8">
+<style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style>
+<canvas id="c"></canvas><script src="creature.js"></script>
+<script>
+const n = new Notchling(document.getElementById('c'));
+addEventListener('resize', () => n.resize());
+let last = performance.now(), skip = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (n.calm && skip++ % 3) return;          // idle costs a third of the frames
+  let dt = Math.min((now - last) / 1000, .1); last = now;
+  while (dt > 0) { n.step(Math.min(dt, .02)); dt -= .02; }
+  n.draw();
+}
+requestAnimationFrame(frame);
+// called from Swift
+function feed(lid, x, y) { n.setLid(lid); n.setMouse(x, y); }
+function geometry(w, h) { n.nw = w; n.nh = h; }
+</script>
