@@ -5,7 +5,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var overlay: NotchOverlay?
     private var statusItem: NSStatusItem?
     private var angleItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let trustItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let historyItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private var timer: Timer?
+    private var nextPowerCheck = Date.distantPast
     private var lastAngle = 110.0
     private var demoStart: Date?
 
@@ -16,7 +19,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         overlay = NotchOverlay()
+        overlay?.onMemory = { [weak self] in self?.show($0) }
         setUpMenu()
+        show(Memory.load())
         let timer = Timer(timeInterval: 1.0 / 30.0, repeats: true) { [weak self] _ in self?.tick() }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
@@ -54,9 +59,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         angleItem.isEnabled = false
         menu.addItem(angleItem)
+        for item in [trustItem, historyItem] {
+            item.isEnabled = false
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
         let fake = NSMenuItem(title: "Fake a Lid Close", action: #selector(startDemo), keyEquivalent: "")
         fake.target = self
         menu.addItem(fake)
+        let snack = NSMenuItem(title: "Give It a Snack", action: #selector(giveSnack), keyEquivalent: "")
+        snack.target = self
+        menu.addItem(snack)
+        let reset = NSMenuItem(title: "Make It Forget Everything", action: #selector(forget), keyEquivalent: "")
+        reset.target = self
+        menu.addItem(reset)
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit Notchling", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         item.menu = menu
@@ -64,6 +80,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func startDemo() { demoStart = Date() }
+    @objc private func giveSnack() { overlay?.giveSnack() }
+
+    @objc private func forget() {
+        let blank = Memory()
+        blank.save()
+        overlay?.remember(blank)
+        show(blank)
+    }
+
+    private func show(_ memory: Memory) {
+        trustItem.title = memory.trustLine
+        historyItem.title = memory.historyLine
+    }
+
     @objc private func screensChanged() { overlay?.place() }
 
     private func tick() {
@@ -74,7 +104,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let title = sensor.isAvailable ? "Lid: \(Int(lastAngle))°" : "No lid sensor on \(macModel())"
         if angleItem.title != title { angleItem.title = title }
-        overlay?.feed(lid: angle)
+        overlay?.feed(lid: angle, fake: demoStart != nil)
+        if Date() >= nextPowerCheck {
+            nextPowerCheck = Date().addingTimeInterval(2)
+            if let power = Power.current() { overlay?.setPower(power) }
+        }
     }
 
     private func demoAngle(at time: Double) -> Double? {

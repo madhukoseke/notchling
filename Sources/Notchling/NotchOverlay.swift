@@ -3,10 +3,13 @@ import WebKit
 
 /// A transparent, click-through strip down the middle of the built-in display.
 /// It never takes focus and never blocks clicks.
-final class NotchOverlay: NSObject, WKNavigationDelegate {
+final class NotchOverlay: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     private let panel: NSPanel
     private let web: WKWebView
     private var ready = false
+    private var sentPower: Power?
+    /// Called when the creature's opinion of you changes.
+    var onMemory: ((Memory) -> Void)?
     private var notch = CGSize(width: 185, height: 32)
 
     override init() {
@@ -26,6 +29,7 @@ final class NotchOverlay: NSObject, WKNavigationDelegate {
 
         web.setValue(false, forKey: "drawsBackground")
         web.navigationDelegate = self
+        web.configuration.userContentController.add(self, name: "memory")
         panel.contentView = web
 
         place()
@@ -56,17 +60,40 @@ final class NotchOverlay: NSObject, WKNavigationDelegate {
         sendGeometry()
     }
 
-    func feed(lid: Double) {
+    func feed(lid: Double, fake: Bool) {
         guard ready else { return }
         let mouse = NSEvent.mouseLocation
         let x = mouse.x - panel.frame.minX
         let y = panel.frame.maxY - mouse.y
-        web.evaluateJavaScript("feed(\(lid),\(x),\(y))", completionHandler: nil)
+        web.evaluateJavaScript("feed(\(lid),\(x),\(y),\(fake))", completionHandler: nil)
+    }
+
+    func setPower(_ power: Power) {
+        guard ready, power != sentPower else { return }
+        sentPower = power
+        web.evaluateJavaScript("power(\(power.level),\(power.isPluggedIn))", completionHandler: nil)
+    }
+
+    func giveSnack() {
+        web.evaluateJavaScript("n.feedSnack()", completionHandler: nil)
+    }
+
+    func remember(_ memory: Memory) {
+        web.evaluateJavaScript("n.remember(\(memory.json))", completionHandler: nil)
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let values = message.body as? [String: Double] else { return }
+        let memory = Memory(values)
+        memory.save()
+        onMemory?(memory)
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         ready = true
+        sentPower = nil
         sendGeometry()
+        remember(Memory.load())
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {

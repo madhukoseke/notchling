@@ -25,10 +25,13 @@ button+button{background:transparent}button:focus-visible,input:focus-visible{ou
 <div class="lid" id="lid"><div class="screen"><div class="wall"><canvas id="c"></canvas></div></div><div class="back"></div></div></div></div>
 <div class="ui"><label for="a"><span>Close the lid</span><span id="o">110°</span></label>
 <input id="a" type="range" min="0" max="130" value="110" style="direction:rtl">
-<div class="row"><button id="slow">Close it slowly</button><button id="slam">Slam it</button></div></div>
+<div class="row"><button id="slow">Close it slowly</button><button id="slam">Slam it</button><button id="plug">Plug it in</button><button id="low">Drain the battery</button><button id="nap">Bore it to sleep</button></div>
+<div id="mem" role="status"></div><div>Rub the cursor back and forth over it to pet it.</div></div>
 <script src="Resources/creature.js"></script>
 <script>
-const $ = i => document.getElementById(i), n = new Notchling($('c'), { notchW: 150, notchH: 24 });
+const $ = i => document.getElementById(i), n = new Notchling($('c'), { notchW: 150, notchH: 24, onMemory: showMemory });
+function showMemory(m) { $('mem').textContent = `Trust ${Math.round(m.trust)}% · Squashed ${m.squashes} · Slammed ${m.slams} · Petted ${m.pets}`; }
+showMemory(n.memory);
 let ang = 110, script = null;
 const fit = () => { $('mac').style.setProperty('--s', Math.min(1, innerWidth / 1000, $('mac').parentNode.clientHeight / 660)); n.resize(); };
 addEventListener('resize', fit); fit();
@@ -37,6 +40,9 @@ $('a').oninput = e => { script = null; show(+e.target.value); };
 const play = keys => { script = { keys: [[0, ang], ...keys], t: 0 }; };
 $('slow').onclick = () => play([[2, 80], [3, 80], [6, 46], [7, 46], [8, 26], [9.6, 26], [10.6, 110]]);
 $('slam').onclick = () => play([[.45, 18], [1.8, 18], [2.6, 110]]);
+$('plug').onclick = () => { n.setPower(80, false); n.setPower(80, true); };
+$('low').onclick = () => { n.setPower(40, true); n.setPower(5, false); };
+$('nap').onclick = () => { n.stillT = TUNE.sleepAfter; };
 addEventListener('pointermove', e => { const r = $('c').getBoundingClientRect(); n.setMouse((e.clientX - r.left) * n.W / r.width, (e.clientY - r.top) * n.H / r.height); });
 function tick(dt) {
   if (script) { script.t += dt; const k = script.keys; let i = k.findIndex(q => q[0] > script.t);

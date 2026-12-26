@@ -2,7 +2,9 @@
 <style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style>
 <canvas id="c"></canvas><script src="creature.js"></script>
 <script>
-const n = new Notchling(document.getElementById('c'));
+const n = new Notchling(document.getElementById('c'), {
+  onMemory: m => webkit.messageHandlers.memory.postMessage(m),
+});
 addEventListener('resize', () => n.resize());
 let last = performance.now(), skip = 0;
 function frame(now) {
@@ -14,6 +16,7 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 // called from Swift
-function feed(lid, x, y) { n.setLid(lid); n.setMouse(x, y); }
+function feed(lid, x, y, fake) { n.setLid(lid, fake); n.setMouse(x, y); }
+function power(level, plugged) { n.setPower(level, plugged); }
 function geometry(w, h) { n.nw = w; n.nh = h; }
 </script>
