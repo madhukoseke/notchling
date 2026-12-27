@@ -26,10 +26,10 @@ button+button{background:transparent}button:focus-visible,input:focus-visible{ou
 <div class="lid" id="lid"><div class="screen"><div class="wall"><canvas id="c"></canvas></div></div><div class="back"></div></div></div></div>
 <div class="ui"><label for="a"><span>Close the lid</span><span id="o">110°</span></label>
 <input id="a" type="range" min="0" max="130" value="110" style="direction:rtl">
-<fieldset class="who"><legend>Who lives in the notch?</legend><label><input type="radio" name="who" value="notchling" checked>Notchling</label><label><input type="radio" name="who" value="ronin">Ronin</label><label><input type="radio" name="who" value="lintel">Lintel</label></fieldset>
+<fieldset class="who"><legend>Who lives in the notch?</legend><label><input type="radio" name="who" value="notchling" checked>Notchling</label><label><input type="radio" name="who" value="ronin">Ronin</label><label><input type="radio" name="who" value="lintel">Lintel</label><label><input type="radio" name="who" value="sanba">Sanba</label></fieldset>
 <div class="row"><button id="slow">Close it slowly</button><button id="slam">Slam it</button><button id="plug">Plug it in</button><button id="low">Drain the battery</button><button id="nap">Bore it to sleep</button></div>
 <div id="mem" role="status"></div><div>Rub the cursor back and forth over it to pet it.</div></div>
-<script src="Resources/creature.js"></script><script src="Resources/ronin.js"></script><script src="Resources/lintel.js"></script>
+<script src="Resources/creature.js"></script><script src="Resources/ronin.js"></script><script src="Resources/lintel.js"></script><script src="Resources/sanba.js"></script>
 <script>
 const $ = i => document.getElementById(i), opts = { notchW: 150, notchH: 24, onMemory: showMemory };
 let n = makeCreature('notchling', $('c'), opts);
@@ -41,7 +41,7 @@ function choose(kind) {
   document.querySelector(`[name=who][value=${kind}]`).checked = true;
 }
 for (const r of document.querySelectorAll('[name=who]')) r.onchange = () => choose(r.value);
-if (['#ronin', '#lintel'].includes(location.hash)) choose(location.hash.slice(1));
+if (['#ronin', '#lintel', '#sanba'].includes(location.hash)) choose(location.hash.slice(1));
 let ang = 110, script = null;
 const fit = () => { $('mac').style.setProperty('--s', Math.min(1, innerWidth / 1000, $('mac').parentNode.clientHeight / 660)); n.resize(); };
 addEventListener('resize', fit); fit();

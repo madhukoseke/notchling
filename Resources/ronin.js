@@ -39,7 +39,7 @@ const unit = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); }
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const spow = (v, e) => Math.sign(v) * Math.abs(v) ** e;
 
-// Surfaces: [roughness, metalness, clear coat, kind]. Kind 1 is the visor, 2 is the crest light, 3 is grainy (stone, moss and wood, for lintel.js).
+// Surfaces: [roughness, metalness, clear coat, kind]. Kind 1 is the visor, 2 is the crest light, 3 is grainy (stone, moss and wood, for lintel.js), 4 is skin with a painted face (sanba.js).
 const LACQUER = [.38, 0, 1, 0], CERAMIC = [.42, 0, .7, 0], GOLD = [.24, 1, 0, 0], CLOTH = [.8, 0, 0, 0], STEEL = [.4, .85, 0, 0];
 
 class Mesh { // collects shapes into one vertex buffer
@@ -191,7 +191,8 @@ float grain(vec3 x) {
 }
 void main() {
   vec3 V = normalize(eye - W), n = normalize(N), base = C; if (dot(n, V) < 0.) n = -n;
-  if (K.w > 2.5) {
+  if (K.w > 3.5) { if (P.z > 0.) base = pow(texture(face, vec2(P.x / 1.32 + .5, .5 - (P.y + .17) / .84)).rgb, vec3(2.2)); }
+  else if (K.w > 2.5) {
     vec3 q = P * 9. + 20.; float a = grain(q), b = grain(q * 2.3);
     base *= .62 + .5 * a + .3 * b;
     n = normalize(n + .3 * (vec3(grain(q + vec3(.4, 0, 0)), grain(q + vec3(0, .4, 0)), grain(q + vec3(0, 0, .4))) - a));
@@ -232,10 +233,10 @@ class RoninModel { // owns the WebGL side. Draws the parts into its own small ca
     this.parts = {};
     for (const [k, m] of Object.entries(build())) {
       const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m.v), gl.STATIC_DRAW);
+      const vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m.v), gl.STATIC_DRAW);
       [[3, 0], [3, 12], [3, 24], [4, 36]].forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 52, o); });
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(m.i), gl.STATIC_DRAW);
-      this.parts[k] = { vao, n: m.i.length };
+      this.parts[k] = { vao, vbo, n: m.i.length };
     }
     this.face = document.createElement('canvas'); this.face.width = 256; this.face.height = 164;
     this.faceTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.faceTex);
@@ -253,6 +254,9 @@ class RoninModel { // owns the WebGL side. Draws the parts into its own small ca
     this.L = new Float32Array([x[0] * q, y[0] * q, -z[0] * q, 0, x[1] * q, y[1] * q, -z[1] * q, 0, x[2] * q, y[2] * q, -z[2] * q, 0, 0, 0, 0, 1]);
   }
   static SPAN = 2.7;
+  reshape(k, m) { // new positions for a part that bends. The mesh must have the same layout as before
+    const { gl } = this; gl.bindBuffer(gl.ARRAY_BUFFER, this.parts[k].vbo); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m.v), gl.DYNAMIC_DRAW);
+  }
   // pose maps part names to matrices. `only` draws a subset and reuses the last shadows
   render(px, pose, glow, only = null) {
     const { gl } = this, all = Object.keys(pose);
@@ -267,7 +271,7 @@ class RoninModel { // owns the WebGL side. Draws the parts into its own small ca
     };
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null);
     if (!only) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.viewport(0, 0, 1024, 1024); gl.clear(gl.DEPTH_BUFFER_BIT); pass(this.dark, this.L, all);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.viewport(0, 0, 1024, 1024); gl.clear(gl.DEPTH_BUFFER_BIT); pass(this.dark, this.L, all.filter(k => k !== 'straw')); // too thin to cast a clean shadow
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.faceTex);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.face); gl.generateMipmap(gl.TEXTURE_2D);
     }
@@ -413,11 +417,11 @@ class Ronin extends Notchling {
     strip(() => -1.25, () => 1.2, RONIN.ink); strip(() => -1, () => 1, '#aebbd0'); strip(() => -1, () => -.45, '#6d7b96'); strip(hamon, () => 1, '#f7fbff');
     strip(() => -.85, u => -.85 + 1.8 * clamp(1 - Math.abs(u - shine) * 9), 'rgba(255,255,255,.85)');
   }
-  grip(x, y, a, U) { // handle and guard, pointing up from (x, y)
+  grip(x, y, a, U, cord = RONIN.cord, wrap = RONIN.shell) { // handle and guard, pointing up from (x, y)
     const { g } = this, w = U * .1, h = U * .82;
     g.save(); g.translate(x, y); g.rotate(a); g.lineWidth = 2; g.strokeStyle = RONIN.ink;
-    g.fillStyle = RONIN.cord; g.beginPath(); g.roundRect(-w, -h, w * 2, h, w * .6); g.fill(); g.stroke();
-    g.fillStyle = RONIN.shell; for (let i = 0; i < 5; i++) { const c = -h * (.14 + i * .18); g.beginPath(); g.moveTo(0, c - w * .75); g.lineTo(w * .6, c); g.lineTo(0, c + w * .75); g.lineTo(-w * .6, c); g.fill(); }
+    g.fillStyle = cord; g.beginPath(); g.roundRect(-w, -h, w * 2, h, w * .6); g.fill(); g.stroke();
+    g.fillStyle = wrap; for (let i = 0; i < 5; i++) { const c = -h * (.14 + i * .18); g.beginPath(); g.moveTo(0, c - w * .75); g.lineTo(w * .6, c); g.lineTo(0, c + w * .75); g.lineTo(-w * .6, c); g.fill(); }
     const m = g.createLinearGradient(-w * 3, 0, w * 3, 0); m.addColorStop(0, '#a8691a'); m.addColorStop(.35, '#ffe9a8'); m.addColorStop(1, '#c98a24'); g.fillStyle = m;
     g.beginPath(); g.roundRect(-w * 1.25, -h - w * .7, w * 2.5, w * 1.3, w * .5); g.fill(); g.stroke();
     g.beginPath(); g.ellipse(0, 0, w * 2.7, w * .8, 0, 0, 7); g.fill(); g.stroke(); g.restore();
@@ -484,7 +488,7 @@ class Ronin extends Notchling {
 
 // Falls back to Notchling if this browser cannot draw 3D.
 function makeCreature(kind, canvas, opts) {
-  const Kind = { ronin: Ronin, lintel: Lintel }[kind];
+  const Kind = { ronin: Ronin, lintel: Lintel, sanba: Sanba }[kind];
   if (Kind) try { return new Kind(canvas, opts); } catch (e) { console.warn(`${kind} is unavailable:`, e.message); }
   return new Notchling(canvas, opts);
 }

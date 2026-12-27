@@ -2,7 +2,7 @@ import Foundation
 
 /// Who lives in the notch. The raw value is the name creature.html knows it by.
 enum Creature: String, CaseIterable {
-    case notchling, ronin, lintel
+    case notchling, ronin, lintel, sanba
 
     private static let key = "creature"
 
