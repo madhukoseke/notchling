@@ -16,22 +16,32 @@ canvas{width:100%;height:100%;display:block}
 .pad{position:absolute;left:31%;right:31%;bottom:5%;height:36%;border-radius:10px;background:#bcbfc6}
 .ui{width:min(560px,92vw);padding:20px 0 32px;display:grid;gap:14px}
 label{display:flex;justify-content:space-between}
-input{width:100%;accent-color:#3b0f1e;height:28px}
+input[type=range]{width:100%;accent-color:#3b0f1e;height:28px}
 .row{display:flex;gap:10px;flex-wrap:wrap}
 button{font:inherit;padding:11px 20px;border-radius:12px;border:2.5px solid #3b0f1e;background:#ff6b7d;color:#3b0f1e;cursor:pointer}
+.who{border:0;margin:0;padding:0;display:flex;gap:18px}.who legend{float:left;margin-right:18px;padding:0}.who label{gap:7px;align-items:center;cursor:pointer}.who input{accent-color:#3b0f1e;width:18px;height:18px;margin:0}
 button+button{background:transparent}button:focus-visible,input:focus-visible{outline:3px solid #14506b;outline-offset:3px}
 </style>
 <div class="stage"><div class="mac" id="mac"><div class="base"><div class="keys"></div><div class="pad"></div></div>
 <div class="lid" id="lid"><div class="screen"><div class="wall"><canvas id="c"></canvas></div></div><div class="back"></div></div></div></div>
 <div class="ui"><label for="a"><span>Close the lid</span><span id="o">110°</span></label>
 <input id="a" type="range" min="0" max="130" value="110" style="direction:rtl">
+<fieldset class="who"><legend>Who lives in the notch?</legend><label><input type="radio" name="who" value="notchling" checked>Notchling</label><label><input type="radio" name="who" value="ronin">Ronin</label></fieldset>
 <div class="row"><button id="slow">Close it slowly</button><button id="slam">Slam it</button><button id="plug">Plug it in</button><button id="low">Drain the battery</button><button id="nap">Bore it to sleep</button></div>
 <div id="mem" role="status"></div><div>Rub the cursor back and forth over it to pet it.</div></div>
-<script src="Resources/creature.js"></script>
+<script src="Resources/creature.js"></script><script src="Resources/ronin.js"></script>
 <script>
-const $ = i => document.getElementById(i), n = new Notchling($('c'), { notchW: 150, notchH: 24, onMemory: showMemory });
+const $ = i => document.getElementById(i), opts = { notchW: 150, notchH: 24, onMemory: showMemory };
+let n = makeCreature('notchling', $('c'), opts);
 function showMemory(m) { $('mem').textContent = `Trust ${Math.round(m.trust)}% · Squashed ${m.squashes} · Slammed ${m.slams} · Petted ${m.pets}`; }
 showMemory(n.memory);
+function choose(kind) {
+  const old = n; n = makeCreature(kind, old.c, opts); n.remember(old.memory); n.setLid(old.target);
+  if (old.plugged !== null) n.setPower(old.battery, old.plugged);
+  document.querySelector(`[name=who][value=${kind}]`).checked = true;
+}
+for (const r of document.querySelectorAll('[name=who]')) r.onchange = () => choose(r.value);
+if (location.hash === '#ronin') choose('ronin');
 let ang = 110, script = null;
 const fit = () => { $('mac').style.setProperty('--s', Math.min(1, innerWidth / 1000, $('mac').parentNode.clientHeight / 660)); n.resize(); };
 addEventListener('resize', fit); fit();

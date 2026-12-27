@@ -1,15 +1,14 @@
 <!doctype html><meta charset="utf-8">
 <style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style>
-<canvas id="c"></canvas><script src="creature.js"></script>
+<canvas id="c"></canvas><script src="creature.js"></script><script src="ronin.js"></script>
 <script>
-const n = new Notchling(document.getElementById('c'), {
-  onMemory: m => webkit.messageHandlers.memory.postMessage(m),
-});
+const opts = { onMemory: m => webkit.messageHandlers.memory.postMessage(m) };
+let n = makeCreature('notchling', document.getElementById('c'), opts);
 addEventListener('resize', () => n.resize());
 let last = performance.now(), skip = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  if (n.calm && skip++ % 3) return;          // idle costs a third of the frames
+  if (skip++ % n.every) return;
   let dt = Math.min((now - last) / 1000, .1); last = now;
   while (dt > 0) { n.step(Math.min(dt, .02)); dt -= .02; }
   n.draw();
@@ -19,4 +18,10 @@ requestAnimationFrame(frame);
 function feed(lid, x, y, fake) { n.setLid(lid, fake); n.setMouse(x, y); }
 function power(level, plugged) { n.setPower(level, plugged); }
 function geometry(w, h) { n.nw = w; n.nh = h; }
+function character(kind) { // the new one takes over the notch, the memories and the battery
+  const old = n;
+  n = makeCreature(kind, old.c, { ...opts, notchW: old.nw, notchH: old.nh });
+  n.remember(old.memory); n.setLid(old.target, old.fake); n.mouse = old.mouse;
+  if (old.plugged !== null) n.setPower(old.battery, old.plugged);
+}
 </script>

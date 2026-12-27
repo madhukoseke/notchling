@@ -1,5 +1,5 @@
-// Notchling: one creature, driven by the lid angle, your cursor and the battery.
-// Used by both the Mac app (creature.html) and the browser preview.
+// Notchling: the original creature, driven by the lid angle, your cursor and the battery.
+// Used by both the Mac app (creature.html) and the browser preview. Ronin (ronin.js) builds on this class.
 const TUNE = {
   worryAt: 88,   // degrees: starts to look nervous
   braceAt: 74,   // degrees: arms shoot down to hold the lid up
@@ -37,6 +37,7 @@ class Notchling {
     this.target = 110; this.lid = 110; this.vel = 0;
     this.mouse = { x: 0, y: 400 };
     this.t = 0; this.mode = 'idle'; this.modeT = 0; this.wasScared = false;
+    this.ink = TUNE.ink; this.lines = LINES;
     this.line = ''; this.lineT = 0; this.nextDangle = 8; this.blink = 2;
     // What it remembers about you. trust runs from 0 (grudge) to 100 (best friends).
     this.memory = { trust: 50, squashes: 0, slams: 0, pets: 0 };
@@ -64,7 +65,7 @@ class Notchling {
     if (!moved) return;
     this.stillT = 0;
     // petting is rubbing back and forth over the body, so passing by does not count
-    const R = this.nw * .27, by = this.nh + R * (2 * this.p.e - 1.05);
+    const { R, by } = this.hitbox;
     if (Math.abs(x - this.W / 2) > R * 1.4 || y > by + R * 1.3 || Math.abs(dx) < 1) return;
     const dir = Math.sign(dx);
     if (dir !== this.rubDir) { this.rubDir = dir; this.rubs++; this.rubT = 0; }
@@ -84,6 +85,9 @@ class Notchling {
     this.memory.trust = clamp(this.memory.trust, 0, 100);
     this.onMemory({ ...this.memory });
   }
+  get hitbox() { const R = this.nw * .27; return { R, by: this.nh + R * (2 * this.p.e - 1.05) }; }
+  get every() { return this.calm ? 3 : 1; }  // draw one frame in this many: idle costs a third
+  pose(T) { return T; }            // lets another character act out the same moods
   get petting() { return this.rubs >= 3 && this.rubT < 1.2; }
   get hungry() { return this.plugged === false && this.battery <= TUNE.hungryAt; }
   get calm() { return (this.mode === 'idle' || this.mode === 'sleep') && ['brace', 'off', 'love'].every(k => this.p[k] < .01); }
@@ -92,17 +96,17 @@ class Notchling {
     if (m === this.mode) return;
     const was = this.mode;
     this.mode = m; this.modeT = 0; this.lineT = 0;
-    let L = LINES[m];
+    const lines = this.lines; let L = lines[m];
     if (m === 'squash' && !this.fake) {
       this.change({ squashes: 1, slams: this.slammed ? 1 : 0, trust: this.slammed ? -18 : -8 });
     } else if (m === 'offended') {
       const { trust, squashes } = this.memory;
-      if (this.slammed) L = LINES.slammed;
-      else if (trust < 25) L = [...LINES.grudge, ...(squashes > 2 ? [`that's ${squashes} times now`] : [])];
-      else if (trust > 75) L = LINES.hurt;
+      if (this.slammed) L = lines.slammed;
+      else if (trust < 25) L = [...lines.grudge, ...(squashes > 2 ? [`that's ${squashes} times now`] : [])];
+      else if (trust > 75) L = lines.hurt;
       this.slammed = false;
     } else if (m === 'pet') {
-      if (was === 'offended') L = LINES.forgive;
+      if (was === 'offended') L = lines.forgive;
       this.change({ pets: 1 });
     } else if (was === 'pet') this.change({}); // save the trust it just earned
     this.line = L ? pick(L) : '';
@@ -137,7 +141,7 @@ class Notchling {
     else if (this.mode === 'idle' && this.modeT > this.nextDangle) { this.setMode('dangle'); this.nextDangle = TUNE.dangleEvery; }
     else this.setMode('idle');
     if (this.mode === 'brace' && this.lineT > 1.6) {
-      const L = LINES.brace; this.line = L[(L.indexOf(this.line) + 1) % L.length]; this.lineT = 0;
+      const L = this.lines.brace; this.line = L[(L.indexOf(this.line) + 1) % L.length]; this.lineT = 0;
     }
     const m = this.mode, breath = Math.sin(this.t * 1.6) * .03;
     if (m === 'pet') this.memory.trust = clamp(this.memory.trust + 4 * dt, 0, 100);
@@ -159,6 +163,7 @@ class Notchling {
     }[m];
     T.love = T.love || 0; T.pale = this.hungry ? 1 : 0;
     if (m === 'offended' && this.modeT > sulk - .7) T.e = .2;
+    this.pose(T, m);
     for (const k in this.p) { // springs: snappy, slightly bouncy
       const n = 3; for (let i = 0; i < n; i++) {
         const h = dt / n; this.v[k] += ((T[k] - this.p[k]) * 170 - this.v[k] * 17) * h; this.p[k] += this.v[k] * h;
@@ -365,10 +370,10 @@ class Notchling {
     const w = g.measureText(this.line).width + 26, h = fs + 20;
     y = Math.max(y, this.nh + h / 2 + 8); x = Math.min(x, this.W - w - 14);
     g.save(); g.translate(x, y); g.scale(s, s); if (loud) g.rotate(Math.sin(this.t * 30) * .025);
-    g.fillStyle = '#fff'; g.strokeStyle = TUNE.ink; g.lineWidth = 2.5; g.lineJoin = 'round';
+    g.fillStyle = '#fff'; g.strokeStyle = this.ink; g.lineWidth = 2.5; g.lineJoin = 'round';
     g.beginPath(); g.roundRect(8, -h / 2, w, h, h / 2.4); g.stroke(); g.fill();
     g.beginPath(); g.moveTo(10, -6); g.lineTo(-2, 2); g.lineTo(10, 7); g.fill(); g.stroke();
     g.fillRect(9.5, -5, 4, 11);
-    g.fillStyle = TUNE.ink; g.textBaseline = 'middle'; g.fillText(this.line, 21, 1); g.restore();
+    g.fillStyle = this.ink; g.textBaseline = 'middle'; g.fillText(this.line, 21, 1); g.restore();
   }
 }

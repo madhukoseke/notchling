@@ -11,6 +11,7 @@ final class NotchOverlay: NSObject, WKNavigationDelegate, WKScriptMessageHandler
     /// Called when the creature's opinion of you changes.
     var onMemory: ((Memory) -> Void)?
     private var notch = CGSize(width: 185, height: 32)
+    private(set) var creature = Creature.saved
 
     override init() {
         panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
@@ -74,6 +75,17 @@ final class NotchOverlay: NSObject, WKNavigationDelegate, WKScriptMessageHandler
         web.evaluateJavaScript("power(\(power.level),\(power.isPluggedIn))", completionHandler: nil)
     }
 
+    func setCreature(_ new: Creature) {
+        new.save()
+        creature = new
+        sendCreature()
+    }
+
+    private func sendCreature() {
+        guard ready else { return }
+        web.evaluateJavaScript("character('\(creature.rawValue)')", completionHandler: nil)
+    }
+
     func giveSnack() {
         web.evaluateJavaScript("n.feedSnack()", completionHandler: nil)
     }
@@ -94,6 +106,7 @@ final class NotchOverlay: NSObject, WKNavigationDelegate, WKScriptMessageHandler
         sentPower = nil
         sendGeometry()
         remember(Memory.load())
+        if creature != .notchling { sendCreature() }
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {

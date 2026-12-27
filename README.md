@@ -2,9 +2,30 @@
 
 A tiny creature that lives in your MacBook notch. It panics when you close the lid, holds a grudge if you slam it, and forgives you if you pet it.
 
-![Notchling peeking out of a MacBook notch, bracing its arms as the lid closes, getting squashed, then sulking](docs/demo.gif)
+![Notchling bracing its arms as a MacBook lid closes, getting squashed and sulking, then being petted, falling asleep, begging for power and eating a lightning bolt](docs/demo.gif)
 
 *Recorded from the browser preview, which runs the same creature as the app.*
+
+## Pick a character
+
+![Ronin, a robot samurai: happy with cherry blossom, slicing a lightning bolt, and holding a lid up with a sword](docs/ronin.png)
+
+Choose **Character** in the menu bar to switch. Both share the same memory of you.
+
+- **Notchling**: the original soft coral creature.
+- **Ronin**: a robot samurai in real 3D. It has no mouth, so its visor and horns show its mood.
+
+| Moment | What Ronin does |
+|---|---|
+| Resting | Tucks its body into its helmet and turns its head to follow your cursor |
+| Bored | Hangs upside down from a silk cord |
+| Lid closing | Plants its sword on the bottom of the screen. The blade bends as you push |
+| Lid reopened | Turns its back on you, then glances over its shoulder |
+| Petted | Smiles in a drift of cherry blossom |
+| Low battery | Droops its horns and shows a red battery on its visor |
+| Plugged in | Cuts the lightning bolt in half and charges from both pieces |
+
+The tables below describe Notchling. Ronin follows the same triggers.
 
 ## The lid
 
@@ -28,7 +49,7 @@ It reads the real angle of your screen hinge, so it reacts to the lid as you mov
 | Leave the cursor still for 90 seconds | Falls asleep, then denies it when you come back |
 | Let the battery drop to 15% | Turns pale and begs for a charger |
 | Plug in the charger | Eats a lightning bolt |
-| Visit in December | Wears a hat |
+| Visit in December | Wears a hat (Ronin gets snow) |
 
 It remembers you between launches. The eyes icon in the menu bar shows its trust in hearts and how often you have squashed, slammed and petted it. Lost trust slowly comes back to neutral on its own.
 
@@ -42,7 +63,7 @@ cd notchling
 bash build.sh run
 ```
 
-This builds `dist/Notchling.app` and opens it. There is no Dock icon. Use the eyes icon in the menu bar to see the lid angle and its trust in you, fake a lid close, give it a snack, make it forget everything, or quit.
+This builds `dist/Notchling.app` and opens it. There is no Dock icon. Use the eyes icon in the menu bar to see the lid angle and its trust in you, switch character, fake a lid close, give it a snack, make it forget everything, or quit.
 
 ## Quit
 
@@ -75,7 +96,7 @@ This list is based on the compatibility data in [LidAngleSensor](https://github.
 
 ## Try it without building
 
-Clone the repo and open `preview.html` in a browser. Drag the slider to close a pretend MacBook, or press **Slam it**. You can also pet it, drain its battery, plug it in, or bore it to sleep.
+Clone the repo and open `preview.html` in a browser. Drag the slider to close a pretend MacBook, or press **Slam it**. You can also pet it, drain its battery, plug it in, or bore it to sleep. Ronin's 3D model needs a browser with WebGL 2.
 
 ## Make it yours
 
@@ -83,6 +104,8 @@ Everything about the creature is in [`Resources/creature.js`](Resources/creature
 
 - `TUNE` holds the trigger angles, timings, battery level and colors.
 - `LINES` holds everything it says.
+
+Ronin's colors, lines and 3D model are in [`Resources/ronin.js`](Resources/ronin.js), under `RONIN`, `RONIN_LINES` and `buildRonin`. The triggers in `TUNE` apply to both.
 
 If your screen turns off before the squash, raise `squashAt`. Refresh `preview.html` to see a change, then run `bash build.sh run` to rebuild the app. It replaces the running copy.
 
@@ -100,10 +123,12 @@ Lid sensor ──> LidSensor.swift ──> AppDelegate.swift ──> NotchOverla
 | `Sources/Notchling/AppDelegate.swift` | Menu bar item and the update loop |
 | `Sources/Notchling/Memory.swift` | Saves what it remembers about you |
 | `Sources/Notchling/Power.swift` | Reads the battery level and charger |
-| `Resources/creature.js` | Moods, springs and drawing |
-| `preview.html` | The same creature on a pretend laptop |
+| `Sources/Notchling/Creature.swift` | Remembers which character you picked |
+| `Resources/creature.js` | Moods, springs and Notchling's drawing |
+| `Resources/ronin.js` | Ronin's 3D model, poses and drawing |
+| `preview.html` | The same creatures on a pretend laptop |
 
-The overlay never takes focus or blocks clicks. The app makes no network requests. Its memory is four numbers stored on your Mac, and **Make It Forget Everything** resets them.
+The overlay never takes focus or blocks clicks. The app makes no network requests. Its memory is four numbers and your choice of character, stored on your Mac. **Make It Forget Everything** resets the numbers.
 
 ## Known limits
 

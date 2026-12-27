@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var angleItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let trustItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     private let historyItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    private let characterMenu = NSMenu()
     private var timer: Timer?
     private var nextPowerCheck = Date.distantPast
     private var lastAngle = 110.0
@@ -64,6 +65,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             menu.addItem(item)
         }
         menu.addItem(.separator())
+        for creature in Creature.allCases {
+            let choice = NSMenuItem(title: creature.title, action: #selector(chooseCharacter(_:)), keyEquivalent: "")
+            choice.target = self
+            choice.representedObject = creature.rawValue
+            choice.state = creature == overlay?.creature ? .on : .off
+            characterMenu.addItem(choice)
+        }
+        let characters = NSMenuItem(title: "Character", action: nil, keyEquivalent: "")
+        characters.submenu = characterMenu
+        menu.addItem(characters)
         let fake = NSMenuItem(title: "Fake a Lid Close", action: #selector(startDemo), keyEquivalent: "")
         fake.target = self
         menu.addItem(fake)
@@ -77,6 +88,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(NSMenuItem(title: "Quit Notchling", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         item.menu = menu
         statusItem = item
+    }
+
+    @objc private func chooseCharacter(_ sender: NSMenuItem) {
+        guard let name = sender.representedObject as? String, let creature = Creature(rawValue: name) else { return }
+        overlay?.setCreature(creature)
+        for item in characterMenu.items { item.state = item == sender ? .on : .off }
     }
 
     @objc private func startDemo() { demoStart = Date() }
