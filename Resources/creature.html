@@ -1,6 +1,6 @@
 <!doctype html><meta charset="utf-8">
 <style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style>
-<canvas id="c"></canvas><script src="creature.js"></script><script src="ronin.js"></script>
+<canvas id="c"></canvas><script src="creature.js"></script><script src="ronin.js"></script><script src="lintel.js"></script>
 <script>
 const opts = { onMemory: m => webkit.messageHandlers.memory.postMessage(m) };
 let n = makeCreature('notchling', document.getElementById('c'), opts);

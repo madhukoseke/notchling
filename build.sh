@@ -21,7 +21,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/"
 cp Info.plist "$APP/Contents/"
-cp Resources/creature.html Resources/creature.js Resources/ronin.js "$APP/Contents/Resources/"
+cp Resources/creature.html Resources/creature.js Resources/ronin.js Resources/lintel.js "$APP/Contents/Resources/"
 codesign --force --sign - "$APP"
 echo "Built $APP"
 if [ "${1:-}" = "run" ]; then

@@ -39,7 +39,7 @@ const unit = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); }
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const spow = (v, e) => Math.sign(v) * Math.abs(v) ** e;
 
-// Surfaces: [roughness, metalness, clear coat, kind]. Kind 1 is the visor, 2 is the crest light.
+// Surfaces: [roughness, metalness, clear coat, kind]. Kind 1 is the visor, 2 is the crest light, 3 is grainy (stone, moss and wood, for lintel.js).
 const LACQUER = [.38, 0, 1, 0], CERAMIC = [.42, 0, .7, 0], GOLD = [.24, 1, 0, 0], CLOTH = [.8, 0, 0, 0], STEEL = [.4, .85, 0, 0];
 
 class Mesh { // collects shapes into one vertex buffer
@@ -183,19 +183,30 @@ vec3 env(vec3 d, float r) {
   c += vec3(1., .38, .55) * 4. * smoothstep(.74 - b, .92 + b, dot(d, normalize(vec3(-.95, -.15, -.3)))) * e;
   return c;
 }
+float hash(vec3 p) { p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float grain(vec3 x) {
+  vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); vec2 e = vec2(0, 1);
+  return mix(mix(mix(hash(i), hash(i + e.yxx), f.x), mix(hash(i + e.xyx), hash(i + e.yyx), f.x), f.y),
+    mix(mix(hash(i + e.xxy), hash(i + e.yxy), f.x), mix(hash(i + e.xyy), hash(i + 1.), f.x), f.y), f.z);
+}
 void main() {
-  vec3 V = normalize(eye - W), n = normalize(N); if (dot(n, V) < 0.) n = -n;
+  vec3 V = normalize(eye - W), n = normalize(N), base = C; if (dot(n, V) < 0.) n = -n;
+  if (K.w > 2.5) {
+    vec3 q = P * 9. + 20.; float a = grain(q), b = grain(q * 2.3);
+    base *= .62 + .5 * a + .3 * b;
+    n = normalize(n + .3 * (vec3(grain(q + vec3(.4, 0, 0)), grain(q + vec3(0, .4, 0)), grain(q + vec3(0, 0, .4))) - a));
+  }
   float sh = 0.; vec3 s = S.xyz / S.w * .5 + .5;
   for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) sh += texture(depth, vec3(s.xy + vec2(i, j) * .0016, s.z - .002));
   sh /= 9.;
   float r = K.x, metal = K.y, nv = max(dot(n, V), 0.), f5 = pow(1. - nv, 5.);
-  vec3 R = reflect(-V, n), F0 = mix(vec3(.04), C, metal), F = F0 + (max(vec3(1. - r), F0) - F0) * f5;
+  vec3 R = reflect(-V, n), F0 = mix(vec3(.04), base, metal), F = F0 + (max(vec3(1. - r), F0) - F0) * f5;
   vec3 sky = mix(vec3(.16, .1, .12), vec3(.38, .44, .62), n.y * .5 + .5);
   float open = mix(.5, 1., sh);
-  vec3 c = C * (1. - metal) * (sky * open + vec3(1., .95, .87) * 1.75 * max(dot(n, sun), 0.) * sh) + env(R, r) * F * open;
+  vec3 c = base * (1. - metal) * (sky * open + vec3(1., .95, .87) * 1.75 * max(dot(n, sun), 0.) * sh) + env(R, r) * F * open;
   float Fc = (.05 + .95 * f5) * K.z; c = c * (1. - Fc) + env(R, .05) * Fc * mix(.6, 1., sh);
-  if (K.w > 1.5) c += glow * (.55 + .45 * nv);
-  else if (K.w > .5 && P.z > .42) {
+  if (K.w > 1.5 && K.w < 2.5) c += glow * (.55 + .45 * nv);
+  else if (K.w > .5 && K.w < 1.5 && P.z > .42) {
     vec3 e = pow(texture(face, vec2(P.x / 1.32 + .5, .5 - (P.y + .17) / .84)).rgb, vec3(2.2));
     c = c * .7 + e * 1.35;
   }
@@ -204,7 +215,7 @@ void main() {
 }`;
 
 class RoninModel { // owns the WebGL side. Draws the parts into its own small canvas
-  constructor() {
+  constructor(build = buildRonin) {
     this.canvas = document.createElement('canvas');
     const gl = this.gl = this.canvas.getContext('webgl2', { alpha: true, antialias: true });
     if (!gl) throw new Error('WebGL 2 is not available');
@@ -219,7 +230,7 @@ class RoninModel { // owns the WebGL side. Draws the parts into its own small ca
     };
     this.lit = program(RONIN_FS); this.dark = program('#version 300 es\nprecision lowp float; void main() {}');
     this.parts = {};
-    for (const [k, m] of Object.entries(buildRonin())) {
+    for (const [k, m] of Object.entries(build())) {
       const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m.v), gl.STATIC_DRAW);
       [[3, 0], [3, 12], [3, 24], [4, 36]].forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 52, o); });
@@ -269,12 +280,13 @@ class RoninModel { // owns the WebGL side. Draws the parts into its own small ca
 
 class Ronin extends Notchling {
   static model = null;
-  static getModel() { // shared, and rebuilt if the GPU drops it
-    if (Ronin.model?.gl.isContextLost()) Ronin.model = null;
-    return Ronin.model ??= new RoninModel();
+  static build = buildRonin;
+  static getModel() { // one per character, and rebuilt if the GPU drops it
+    if (this.model?.gl.isContextLost()) this.model = null;
+    return this.model ??= new RoninModel(this.build);
   }
   constructor(canvas, opts) {
-    super(canvas, opts); Ronin.getModel();
+    super(canvas, opts); this.constructor.getModel();
     this.ink = RONIN.ink; this.lines = RONIN_LINES;
     // extra springs: head turn, somersault, horns, neck guard, body tucked into the helmet, both hands
     for (const k of ['tuck', 'yaw', 'pitch', 'tilt', 'roll', 'horn', 'row', 'lx', 'ly', 'lz', 'rx', 'ry', 'rz']) this.p[k] = this.v[k] = 0;
@@ -309,16 +321,14 @@ class Ronin extends Notchling {
   }
 
   draw() {
-    const { g, W, H, nw, nh, p, t, U, mode, modeT } = this, cx = W / 2, T3 = Ronin.getModel(), I = M4;
+    const { g, W, H, nh, p, t, U, mode, modeT } = this, cx = W / 2, T3 = Ronin.getModel(), I = M4;
     g.clearRect(0, 0, W, H);
     const b = clamp(p.brace), sq = clamp(p.sq, 0, 1.1), dang = clamp(p.dang), strain = b * (mode === 'brace' ? 1 : .15) * (.4 + sq * 1.6);
     const x = cx + Math.sin(t * 61) * 1.4 * strain + Math.sin(t * 1.7) * U * .3 * dang, y = nh + U * p.e + Math.sin(t * 47) * strain; // centre of the head
     const sx = 1 + sq * .4, sy = 1 - sq * .45, mid = y + U * .45;
     const at = (px, py) => [x + px * U * sx, mid - (py + .45) * U * sy]; // model units to pixels, facing forward
 
-    if (this.festive) this.floaters(6, .16, (u, i) => { // December: a little snow
-      g.fillStyle = '#fff'; g.beginPath(); g.arc(cx + ((i * 67 % 100) / 50 - 1) * nw * .62 + Math.sin(u * 6 + i) * 7, nh + u * U * 3, 1.4 + i % 3 * .6, 0, 7); g.fill();
-    });
+    if (this.festive) this.snow();
     if (dang > .05) { // silk cord around the feet
       const fy = mid + U * 1.45 * Math.cos(p.roll);
       for (const [c, w] of [[RONIN.ink, 5.5], [RONIN.cord, 3]]) { g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx, nh - 4); g.quadraticCurveTo(cx, (nh + fy) / 2, x, Math.max(nh, fy)); g.stroke(); }
@@ -361,15 +371,29 @@ class Ronin extends Notchling {
       const c = g.createLinearGradient(0, -s, 0, s); c.addColorStop(0, '#fff0f5'); c.addColorStop(1, '#ff8fb8'); g.fillStyle = c;
       g.beginPath(); g.moveTo(0, s); g.bezierCurveTo(-s * 1.1, s * .2, -s * .8, -s, -s * .18, -s); g.lineTo(0, -s * .72); g.lineTo(s * .18, -s); g.bezierCurveTo(s * .8, -s, s * 1.1, s * .2, 0, s); g.fill(); g.restore();
     });
-    if (mode === 'sleep') this.floaters(3, .28, (u, i) => {
-      g.font = `900 ${11 + u * 11}px ui-rounded, "SF Pro Rounded", system-ui, sans-serif`; g.textBaseline = 'middle';
-      const zx = x + U * (1.45 + u * .9), zy = nh + 12 + u * U * 1.1 + Math.sin(u * 8) * 3;
-      g.fillStyle = RONIN.eyes; g.strokeStyle = RONIN.ink; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeText('z', zx, zy); g.fillText('z', zx, zy);
-    });
-    g.fillStyle = '#000'; g.beginPath(); g.roundRect(cx - nw / 2, -20, nw, nh + 20, [0, 0, 11, 11]); g.fill();
+    if (mode === 'sleep') this.zzz(x, U, RONIN.eyes, RONIN.ink);
+    this.notch();
     if (this.line) this.bubble(x + U * (mode === 'eat' ? 3 : 1.5) * sx + 10, y, Math.min(1, this.lineT * 9));
   }
 
+  snow() { // December only
+    const { g, nw, nh, U } = this;
+    this.floaters(6, .16, (u, i) => {
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(this.W / 2 + ((i * 67 % 100) / 50 - 1) * nw * .62 + Math.sin(u * 6 + i) * 7, nh + u * U * 3, 1.4 + i % 3 * .6, 0, 7); g.fill();
+    });
+  }
+  zzz(x, U, fill, ink) {
+    const { g, nh } = this;
+    this.floaters(3, .28, (u, i) => {
+      g.font = `900 ${11 + u * 11}px ui-rounded, "SF Pro Rounded", system-ui, sans-serif`; g.textBaseline = 'middle';
+      const zx = x + U * (1.45 + u * .9), zy = nh + 12 + u * U * 1.1 + Math.sin(u * 8) * 3;
+      g.fillStyle = fill; g.strokeStyle = ink; g.lineWidth = 4; g.lineJoin = 'round'; g.strokeText('z', zx, zy); g.fillText('z', zx, zy);
+    });
+  }
+  notch() { // over the top, so the character comes from behind it
+    const { g, W, nw, nh } = this;
+    g.fillStyle = '#000'; g.beginPath(); g.roundRect((W - nw) / 2, -20, nw, nh + 20, [0, 0, 11, 11]); g.fill();
+  }
   blade(x0, y0, x1, y1, bow, w) { // a katana blade from the guard to the point, bent sideways by `bow`
     const { g } = this, n = 90, P = [];
     for (let i = 0; i <= n; i++) {
@@ -460,6 +484,7 @@ class Ronin extends Notchling {
 
 // Falls back to Notchling if this browser cannot draw 3D.
 function makeCreature(kind, canvas, opts) {
-  if (kind === 'ronin') try { return new Ronin(canvas, opts); } catch (e) { console.warn('Ronin is unavailable:', e.message); }
+  const Kind = { ronin: Ronin, lintel: Lintel }[kind];
+  if (Kind) try { return new Kind(canvas, opts); } catch (e) { console.warn(`${kind} is unavailable:`, e.message); }
   return new Notchling(canvas, opts);
 }
